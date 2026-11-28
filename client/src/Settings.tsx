@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { tr, uiLocale, useLanguage, type UiLanguage } from "./i18n";
-import { ALL_TOOLS, type ToolId, type ToolPrefs } from "./api";
+import { ALL_TOOLS, type Catalog, type ToolId, type ToolPrefs } from "./api";
 import { ModelManager } from "./Models";
 import {
   BackIcon,
@@ -82,6 +82,7 @@ export function SettingsDialog({
   onPlugins,
   pluginCount = null,
   prefs,
+  quotas,
   checking,
   checkedAt,
   error,
@@ -106,6 +107,7 @@ export function SettingsDialog({
   /** How many plugins are added, shown on that row; null while unknown. */
   pluginCount?: number | null;
   prefs: ToolPrefs | null;
+  quotas?: Catalog["quotas"];
   checking: boolean;
   checkedAt: Date | null;
   error: string;
@@ -195,6 +197,14 @@ export function SettingsDialog({
           {ALL_TOOLS.map((tool) => {
             const shown = prefs ? prefs.tools.includes(tool) : true;
             const running = prefs?.status[tool].running;
+            const quota = quotas?.[tool];
+            const fiveHour = quota?.label.startsWith("5小时") ? quota : null;
+            const remaining = fiveHour?.percent == null
+              ? tr("暂无数据", "Unavailable")
+              : `${Math.round(100 - fiveHour.percent)}%`;
+            const reset = fiveHour?.resetsAt
+              ? new Date(fiveHour.resetsAt).toLocaleString(uiLocale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
+              : fiveHour?.resetLabel || tr("暂无数据", "Unavailable");
             return (
               <li key={tool} className={shown ? "tool-card is-shown" : "tool-card"}>
                 <div className="tool-card-head">
@@ -224,6 +234,12 @@ export function SettingsDialog({
                     <Spinner />
                     {tr("检测中", "Checking")}
                   </span>
+                )}
+                {page && (
+                  <div className="tool-card-quota">
+                    <span>{tr("5 小时剩余额度", "5-hour quota left")} <strong>{remaining}</strong></span>
+                    <span>{tr("重置时间", "Reset time")} <strong>{reset}</strong></span>
+                  </div>
                 )}
               </li>
             );

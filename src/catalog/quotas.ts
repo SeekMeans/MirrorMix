@@ -127,9 +127,10 @@ function childDirs(dir: string): string[] {
 
 function recentCodexFiles(sessionsDir: string): string[] {
   const days: string[] = [];
-  for (const year of childDirs(sessionsDir).slice(0, 2)) {
-    for (const month of childDirs(year).slice(0, 2)) {
-      days.push(...childDirs(month).slice(0, 2));
+  // Resumed sessions are still written under their original creation date.
+  for (const year of childDirs(sessionsDir)) {
+    for (const month of childDirs(year)) {
+      days.push(...childDirs(month));
     }
   }
   const files = [...jsonlIn(sessionsDir), ...days.flatMap(jsonlIn)];

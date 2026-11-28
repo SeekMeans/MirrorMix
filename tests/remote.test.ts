@@ -75,6 +75,11 @@ const filled = () => ({
 });
 
 describe("frpc settings", () => {
+  it("labels the WeChat action as unbind when an account is already bound", () => {
+    const source = readFileSync(path.join(process.cwd(), "client", "src", "Remote.tsx"), "utf8");
+    expect(source).toContain('bindingInfo.wechat ? tr("解除绑定", "Unbind") : tr("绑定微信", "Bind WeChat")');
+  });
+
   it("does not expose the server and bundled frpc implementation detail in the settings UI", () => {
     const source = readFileSync(path.join(process.cwd(), "client", "src", "Remote.tsx"), "utf8");
     expect(source).not.toContain("由 MirrorMix 内置 frpc.exe 自动连接");

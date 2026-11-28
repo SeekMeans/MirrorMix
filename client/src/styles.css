@@ -1506,6 +1506,7 @@ h1, h2, p { margin: 0; }
 }
 
 .composer textarea::placeholder { color: var(--faint); }
+.is-mobile .composer textarea::placeholder { white-space: nowrap; text-overflow: ellipsis; }
 
 .send {
   flex: none;
@@ -2775,6 +2776,8 @@ body.is-resizing-x iframe { pointer-events: none; }
 .tool-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .tool-card .switch { margin-top: 1px; }
 .tool-card .link-state { font-size: 12px; }
+.settings-page .tool-cards { grid-template-columns: minmax(0, 1fr); }
+.tool-card-quota { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; font-size: 12px; color: var(--muted); }
 
 /* Subdomain field: the fixed domain sits after the input as a suffix. */
 .remote-suffix { display: flex; align-items: stretch; min-width: 0; }

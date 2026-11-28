@@ -6,6 +6,11 @@ const conversation = readFileSync(path.join(process.cwd(), "client", "src", "Con
 const app = readFileSync(path.join(process.cwd(), "client", "src", "App.tsx"), "utf8");
 
 describe("Cursor composer delivery", () => {
+  it("uses short mobile hints for empty input and active replies across tools", () => {
+    expect(app.includes('if (mobile) return tr("输入消息", "Message");')).toBe(true);
+    expect(app.includes('mobile ? tr("响应中", "Replying") : target.tool')).toBe(true);
+  });
+
   // Clearing on Send now applies to every tool, Cursor included; clearOnSend is still accepted from the page.
   it("clears the draft before waiting for the desktop app, and restores it when delivery fails", () => {
     expect(conversation).toContain("clearOnSend?: boolean;");
@@ -21,6 +26,6 @@ describe("Cursor composer delivery", () => {
   it("shows Cursor's response placeholder while a delivery or reply is in progress", () => {
     expect(conversation).toContain("respondingPlaceholder?: string;");
     expect(conversation).toContain("placeholder={(sending || busy) && respondingPlaceholder ? respondingPlaceholder : placeholder}");
-    expect(app).toContain('respondingPlaceholder={target.tool === "cursor" ? tr("消息响应中", "Replying") : undefined}');
+    expect(app).toContain('target.tool === "cursor" ? tr("消息响应中", "Replying") : undefined}');
   });
 });

@@ -547,9 +547,9 @@ export function RemotePanel() {
                 </div>
                 {bindingInfo.error && <p className="remote-message is-warning">{bindingInfo.error}</p>}
                 <div className="remote-wechat">
-                  <button type="button" className="remote-wechat-button" onClick={() => setWechatOpen(true)} title={tr("绑定微信", "Bind WeChat")}>
+                  <button type="button" className="remote-wechat-button" onClick={() => setWechatOpen(true)} title={bindingInfo.wechat ? tr("解除绑定", "Unbind") : tr("绑定微信", "Bind WeChat")}>
                     <WeChatIcon size={18} />
-                    <span>{tr("绑定微信", "Bind WeChat")}</span>
+                    <span>{bindingInfo.wechat ? tr("解除绑定", "Unbind") : tr("绑定微信", "Bind WeChat")}</span>
                   </button>
                   <span className="remote-wechat-state">
                     {bindingInfo.wechat

@@ -58,9 +58,13 @@ function turnOpen(state: SessionState | null): boolean {
 }
 
 function composerHint(state: SessionState | null, mobile: boolean): string {
-  const hint = desktopHint(state);
-  // A phone keyboard's return key makes a new line; the button sends.
-  return mobile ? hint.replace("。Enter 发送，Shift+Enter 换行", "").replace(". Enter sends, Shift+Enter starts a new line", "") : hint;
+  if (mobile && (!state || state.phase === "loading")) return tr("加载中", "Loading");
+  if (mobile && state?.opening) return tr("连接中", "Connecting");
+  if (mobile && state?.meta?.readOnlyReason) return tr("仅查看", "Read only");
+  if (mobile && state?.meta?.inputPrompt) return tr("待确认", "Confirm");
+  if (mobile && !state?.meta?.sendEnabled) return tr("暂不可发", "Can't send");
+  if (mobile) return tr("输入消息", "Message");
+  return desktopHint(state);
 }
 
 function desktopHint(state: SessionState | null): string {
@@ -133,6 +137,19 @@ export function App({ onLogout }: { onLogout?: () => void }) {
       setOffline(true);
     }
   }, []);
+
+  const lastCodexCompletion = useRef<{ sessionId: string; turnId: string | undefined } | null>(null);
+  const codexSessionId = mobile && target?.tool === "codex" && state?.phase === "ready" ? target.id : null;
+  const completedCodexTurnId = codexSessionId
+    ? state?.messages.filter((message) => message.role === "turn" && message.endedAt).at(-1)?.id
+    : undefined;
+  useEffect(() => {
+    const previous = lastCodexCompletion.current;
+    lastCodexCompletion.current = codexSessionId ? { sessionId: codexSessionId, turnId: completedCodexTurnId } : null;
+    if (completedCodexTurnId && previous && previous.sessionId === codexSessionId && previous.turnId !== completedCodexTurnId) {
+      void refreshCatalog();
+    }
+  }, [codexSessionId, completedCodexTurnId, refreshCatalog]);
 
   // The list is re-read every two seconds, but only while the tab is on screen.
   useEffect(() => {
@@ -972,7 +989,7 @@ export function App({ onLogout }: { onLogout?: () => void }) {
               placeholder={composerHint(state, mobile)}
               mobile={mobile}
               clearOnSend={target.tool === "cursor"}
-              respondingPlaceholder={target.tool === "cursor" ? tr("消息响应中", "Replying") : undefined}
+              respondingPlaceholder={mobile ? tr("响应中", "Replying") : target.tool === "cursor" ? tr("消息响应中", "Replying") : undefined}
               queue={
                 target.tool === "cursor"
                   ? state?.messages.filter((message) => message.id.startsWith("queued-")).map((message) => message.text)
@@ -1016,6 +1033,7 @@ export function App({ onLogout }: { onLogout?: () => void }) {
           key={settingsStart ?? "settings"}
           variant="page"
           host={prefs?.host ?? ""}
+          quotas={catalog?.quotas}
           onLogout={onLogout}
           onPlugins={showPlugins}
           pluginCount={installed?.length ?? null}

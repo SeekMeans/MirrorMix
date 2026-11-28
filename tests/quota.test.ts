@@ -28,7 +28,9 @@ describe("five-hour quota", () => {
 
   it("reads the 5-hour window from the newest Codex session, not the weekly one", () => {
     const root = mkdtempSync(path.join(tmpdir(), "aimiss-quota-"));
-    const day = path.join(root, "2026", "11", "12");
+    const day = path.join(root, "2026", "11", "08");
+    mkdirSync(path.join(root, "2026", "11", "11"), { recursive: true });
+    mkdirSync(path.join(root, "2026", "11", "12"), { recursive: true });
     mkdirSync(day, { recursive: true });
     const line = (used: number) =>
       JSON.stringify({
@@ -46,7 +48,7 @@ describe("five-hour quota", () => {
     utimesSync(path.join(day, "older.jsonl"), new Date(now - 86_400_000), new Date(now - 86_400_000));
     utimesSync(path.join(day, "newer.jsonl"), new Date(now), new Date(now));
 
-    expect(readCodexQuota(root, now)).toMatchObject({ label: "5小时 12%", level: "ok", percent: 12 });
+    expect(readCodexQuota(root, now)).toMatchObject({ label: "5小时 12%", level: "ok", percent: 12, resetsAt: now + 3_600_000 });
     // Once that window has ended with nothing newer, nothing has been used since the reset.
     expect(readCodexQuota(root, now + 10 * 3_600_000)).toMatchObject({ label: "5小时 0%", percent: 0 });
   });
