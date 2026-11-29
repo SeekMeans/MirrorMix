@@ -2080,6 +2080,15 @@ body.is-resizing-x iframe { pointer-events: none; }
 .tool-text { flex: 1; min-width: 0; display: grid; }
 .tool-text strong { font-size: 14px; font-weight: 600; }
 .tool-text span { color: var(--faint); font-size: 12.5px; }
+.tool-text-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.tool-text .link-state { color: var(--muted); }
+.tool-text .link-state.on { color: var(--signal); }
 
 .link-state {
   flex: none;

@@ -190,9 +190,6 @@ export function SettingsDialog({
   const tools = (
     <>
       <div className="setting is-stacked">
-        <div className="setting-label">
-          <h3>{tr("AI 工具", "AI tools")}</h3>
-        </div>
         <ul className="tool-cards">
           {ALL_TOOLS.map((tool) => {
             const shown = prefs ? prefs.tools.includes(tool) : true;
@@ -209,7 +206,20 @@ export function SettingsDialog({
               <li key={tool} className={shown ? "tool-card is-shown" : "tool-card"}>
                 <div className="tool-card-head">
                   <div className="tool-text">
-                    <strong>{toolName[tool]}</strong>
+                    <div className="tool-text-name">
+                      <strong>{toolName[tool]}</strong>
+                      {prefs ? (
+                        <span className={running ? "link-state on" : "link-state"}>
+                          <span className="dot" />
+                          {running ? tr("客户端已开启", "App is open") : tr("客户端未开启", "App is not open")}
+                        </span>
+                      ) : (
+                        <span className="link-state">
+                          <Spinner />
+                          {tr("检测中", "Checking")}
+                        </span>
+                      )}
+                    </div>
                     <span>{notes[tool]}</span>
                   </div>
                   <button
@@ -224,17 +234,6 @@ export function SettingsDialog({
                     <span />
                   </button>
                 </div>
-                {prefs ? (
-                  <span className={running ? "link-state on" : "link-state"}>
-                    <span className="dot" />
-                    {running ? tr("客户端已开启", "App is open") : tr("客户端未开启", "App is not open")}
-                  </span>
-                ) : (
-                  <span className="link-state">
-                    <Spinner />
-                    {tr("检测中", "Checking")}
-                  </span>
-                )}
                 {page && (
                   <div className="tool-card-quota">
                     <span>{tr("5 小时剩余额度", "5-hour quota left")} <strong>{remaining}</strong></span>
