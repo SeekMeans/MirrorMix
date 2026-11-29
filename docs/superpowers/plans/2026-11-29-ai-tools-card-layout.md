@@ -97,13 +97,14 @@ const tools = (
 
 （避免 `.tool-text span { color: var(--faint) }` 盖掉在线态绿色。）
 
-- [ ] **Step 3: 目视验收**
+- [x] **Step 3: 目视验收**
 
 手机设置 → AI 工具：只剩顶栏一个「AI 工具」标题；名称后跟圆点状态；限额行仍在；一行一张卡。
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add client/src/Settings.tsx client/src/styles.css
 git commit -m "Put tool online status beside the name and drop the duplicate AI tools heading."
 ```
+
