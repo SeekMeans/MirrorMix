@@ -116,6 +116,7 @@ export function RemotePanel() {
   const [applyError, setApplyError] = useState("");
   const [applied, setApplied] = useState("");
   const [checking, setChecking] = useState(false);
+  const [deletingApplication, setDeletingApplication] = useState("");
   const [wechatOpen, setWechatOpen] = useState(false);
   /** Tokens shown in the application records (eye button), by subdomain. */
   const [shownTokens, setShownTokens] = useState<Record<string, string>>({});
@@ -261,6 +262,23 @@ export function RemotePanel() {
     }
   };
 
+  const deleteApplication = async (slug: string) => {
+    if (!window.confirm(tr(
+      `删除「${slug}」的本机申请记录？记录里的连接口令也会移除，已绑定的外网地址会保留。`,
+      `Delete the local record for "${slug}"? Its saved token will be removed. The active binding will be kept.`,
+    ))) return;
+    setDeletingApplication(slug);
+    setError("");
+    try {
+      setView(await api.deleteRemoteApplication(slug));
+      setShownTokens(({ [slug]: _removed, ...rest }) => rest);
+    } catch (failure) {
+      setError(errorText(failure as Failure));
+    } finally {
+      setDeletingApplication("");
+    }
+  };
+
   const check = async () => {
     setChecking(true);
     setError("");
@@ -308,7 +326,7 @@ export function RemotePanel() {
   const { state, message } = view.status;
   const domain = view.domain || REMOTE_DOMAIN;
   const bindingInfo = view.binding ?? { bound: false, slug: "", wechat: false, nickname: "" };
-  const records = view.applications ?? [];
+  const records = [...(view.applications ?? [])].sort((a, b) => Number(b.current) - Number(a.current));
   const url = bindingInfo.bound && view.subdomain ? `https://${view.subdomain}.${domain}` : "";
   const showBindForm = !bindingInfo.bound || rebinding;
   // The form starts from the last binding (a token that stopped working is one click from binding again).
@@ -469,12 +487,7 @@ export function RemotePanel() {
       {view.enabled && (
         <>
           {/* 绑定：域名标识 + 连接口令 */}
-          <section className="remote-app" aria-labelledby="remote-bind-head">
-            <div className="remote-app-head">
-              <span className="remote-app-label" id="remote-bind-head">{tr("绑定", "Binding")}</span>
-              <span className={`remote-badge is-${bindingInfo.bound ? "ready" : "none"}`}>{bindingInfo.bound ? tr("已绑定", "Bound") : tr("未绑定", "Not bound")}</span>
-            </div>
-
+          <section className="remote-app" aria-label={tr("域名绑定", "Domain binding")}>
             {showBindForm ? (
               <>
                 <div className="remote-pair">
@@ -540,22 +553,25 @@ export function RemotePanel() {
             ) : (
               <>
                 <div className="remote-app-line">
-                  <code>{bindingInfo.slug}.{domain}</code>
-                  <button type="button" className="link-button" onClick={() => setRebinding(true)}>
-                    {tr("换绑", "Bind another")}
-                  </button>
+                  <div className="remote-record-main">
+                    <code>{bindingInfo.slug}.{domain}</code>
+                    <button type="button" className="link-button" onClick={() => setRebinding(true)}>
+                      {tr("换绑", "Bind another")}
+                    </button>
+                  </div>
+                  <span className="remote-badge is-ready">{tr("已绑定", "Bound")}</span>
                 </div>
                 {bindingInfo.error && <p className="remote-message is-warning">{bindingInfo.error}</p>}
                 <div className="remote-wechat">
-                  <button type="button" className="remote-wechat-button" onClick={() => setWechatOpen(true)} title={bindingInfo.wechat ? tr("解除绑定", "Unbind") : tr("绑定微信", "Bind WeChat")}>
-                    <WeChatIcon size={18} />
-                    <span>{bindingInfo.wechat ? tr("解除绑定", "Unbind") : tr("绑定微信", "Bind WeChat")}</span>
-                  </button>
                   <span className="remote-wechat-state">
                     {bindingInfo.wechat
                       ? tr(`已绑定微信${bindingInfo.nickname ? `：${bindingInfo.nickname}` : ""}`, `Bound to WeChat${bindingInfo.nickname ? `: ${bindingInfo.nickname}` : ""}`)
                       : tr("还没绑定微信。绑定后，用微信打开 MirrorMix 小程序就直接进这台电脑。", "Not bound yet. Once bound, the MirrorMix mini program opens this computer.")}
                   </span>
+                  <button type="button" className="remote-wechat-button" onClick={() => setWechatOpen(true)} title={bindingInfo.wechat ? tr("解除绑定", "Unbind") : tr("绑定微信", "Bind WeChat")}>
+                    <WeChatIcon size={18} />
+                    <span>{bindingInfo.wechat ? tr("解除绑定", "Unbind") : tr("绑定微信", "Bind WeChat")}</span>
+                  </button>
                 </div>
               </>
             )}
@@ -607,11 +623,18 @@ export function RemotePanel() {
             {records.length ? (
               <ul className="remote-records">
                 {records.map((record) => (
-                  <li key={record.slug}>
+                  <li key={record.slug} className={record.current ? "is-current" : undefined}>
                     <div className="remote-record-main">
                       <code>{record.slug}.{domain}</code>
                     </div>
-                    <span className={`remote-badge is-${record.status}`}>{RECORD_TEXT()[record.status]}</span>
+                    <div className="remote-row">
+                      <span className={`remote-badge is-${record.status}`}>
+                        {record.current ? tr("当前绑定", "Current binding") : RECORD_TEXT()[record.status]}
+                      </span>
+                      <button type="button" className="link-button" disabled={Boolean(deletingApplication)} onClick={() => void deleteApplication(record.slug)}>
+                        {deletingApplication === record.slug ? tr("删除中", "Deleting") : tr("删除", "Delete")}
+                      </button>
+                    </div>
                     {record.status === "rejected" && record.message && <p className="remote-message is-warning">{tr(`原因：${record.message}`, `Reason: ${record.message}`)}</p>}
                     {record.status === "ready" && record.hasToken && (
                       <div className="remote-record-token">
@@ -623,12 +646,10 @@ export function RemotePanel() {
                         <button type="button" className="link-button" onClick={() => void copyToken(record.slug)}>
                           {copiedSlug === record.slug ? tr("已复制", "Copied") : tr("复制", "Copy")}
                         </button>
-                        <p className="remote-keep">
-                          {tr(
-                            "请妥善保管连接口令：换电脑、重装 MirrorMix 后要用域名标识和它重新绑定。不要发给别人，拿到它的人能把这个地址绑到自己电脑上。",
-                            "Keep this token safe: you need it with the subdomain to bind again on another computer or after reinstalling. Do not share it; whoever has it can bind this address to their computer.",
-                          )}
-                        </p>
+                        <ApplicationTokenHint
+                          key={`${record.slug}:${record.submittedAt}`}
+                          storageKey={`mirrormix:remote-token-hint:${record.slug}:${record.submittedAt}`}
+                        />
                       </div>
                     )}
                     {record.status === "ready" && !record.current && (
@@ -780,5 +801,32 @@ function BindDialog({ view, onView, onClose }: { view: RemoteView; onView: (view
         )}
       </section>
     </div>
+  );
+}
+
+function ApplicationTokenHint({ storageKey }: { storageKey: string }) {
+  const [show] = useState(() => {
+    try {
+      return localStorage.getItem(storageKey) !== "seen";
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    if (!show) return;
+    try {
+      localStorage.setItem(storageKey, "seen");
+    } catch {
+      // The reminder can still be shown when browser storage is disabled.
+    }
+  }, [show, storageKey]);
+  if (!show) return null;
+  return (
+    <p className="remote-keep">
+      {tr(
+        "请妥善保管连接口令：换电脑、重装 MirrorMix 后要用域名标识和它重新绑定。不要发给别人，拿到它的人能把这个地址绑到自己电脑上。",
+        "Keep this token safe: you need it with the subdomain to bind again on another computer or after reinstalling. Do not share it; whoever has it can bind this address to their computer.",
+      )}
+    </p>
   );
 }

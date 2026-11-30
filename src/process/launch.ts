@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import type { LaunchRequest, ToolBins, ToolId } from "../shared/types";
 
@@ -76,6 +77,18 @@ export function launchSpec(
     args: sessionId ? [bins.codexJs, ...codexOptions, "resume", sessionId] : [bins.codexJs, ...codexOptions],
     cwd,
   };
+}
+
+/** The CLI installed with this project, under node_modules. Null when that package is not there. */
+export function projectCli(nodeModules: string, name: string): string | null {
+  const relative = name === "claude"
+    ? ["@anthropic-ai", "claude-code", "bin", "claude.exe"]
+    : name === "codex"
+      ? ["@openai", "codex", "bin", "codex.js"]
+      : null;
+  if (!relative) return null;
+  const file = path.join(nodeModules, ...relative);
+  return existsSync(file) ? file : null;
 }
 
 /**

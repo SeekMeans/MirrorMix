@@ -13,6 +13,7 @@ import {
   Mark,
   ModelIcon,
   PuzzleIcon,
+  RefreshIcon,
   SlidersIcon,
   Spinner,
   StatsIcon,
@@ -68,13 +69,6 @@ const LANGUAGES: { id: UiLanguage; label: string }[] = [
   { id: "en", label: "English" },
 ];
 
-const toolNote = (): Record<ToolId, string> => ({
-  claude: tr("Claude 桌面客户端", "Claude desktop app"),
-  codex: tr("Codex 桌面客户端", "Codex desktop app"),
-  cursor: tr("Cursor 编辑器", "Cursor editor"),
-  deepseek: tr("DSH 桌面客户端", "DSH desktop app"),
-});
-
 export function SettingsDialog({
   variant = "dialog",
   host = "",
@@ -127,7 +121,6 @@ export function SettingsDialog({
   onClose: () => void;
 }) {
   const language = useLanguage();
-  const notes = toolNote();
   const closeButton = useRef<HTMLButtonElement>(null);
   const [theme, setTheme] = useTheme();
   const [restoring, setRestoring] = useState(false);
@@ -195,13 +188,22 @@ export function SettingsDialog({
             const shown = prefs ? prefs.tools.includes(tool) : true;
             const running = prefs?.status[tool].running;
             const quota = quotas?.[tool];
-            const fiveHour = quota?.label.startsWith("5小时") ? quota : null;
-            const remaining = fiveHour?.percent == null
-              ? tr("暂无数据", "Unavailable")
-              : `${Math.round(100 - fiveHour.percent)}%`;
-            const reset = fiveHour?.resetsAt
-              ? new Date(fiveHour.resetsAt).toLocaleString(uiLocale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
-              : fiveHour?.resetLabel || tr("暂无数据", "Unavailable");
+            const monthly = tool === "cursor";
+            const windowQuota = quota?.label.startsWith(monthly ? "本月" : "5小时") ? quota : null;
+            const weekly = tool === "claude" || tool === "codex" ? quotas?.weekly?.[tool] : null;
+            const quotaRow = (label: string, value: typeof windowQuota | undefined, showUsed = false) => {
+              const unavailable = tr("暂无数据", "Unavailable");
+              const usage = value?.percent == null ? unavailable : `${Math.round(showUsed ? value.percent : 100 - value.percent)}%`;
+              const reset = value?.resetsAt
+                ? new Date(value.resetsAt).toLocaleString(uiLocale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
+                : value?.resetLabel?.replace(/重置$/, "").trim() || unavailable;
+              return (
+                <div className="tool-card-quota">
+                  <span>{label} <strong>{usage}</strong></span>
+                  <span>{tr("重置时间", "Reset time")} <strong>{reset}</strong></span>
+                </div>
+              );
+            };
             return (
               <li key={tool} className={shown ? "tool-card is-shown" : "tool-card"}>
                 <div className="tool-card-head">
@@ -220,7 +222,6 @@ export function SettingsDialog({
                         </span>
                       )}
                     </div>
-                    <span>{notes[tool]}</span>
                   </div>
                   <button
                     type="button"
@@ -235,10 +236,10 @@ export function SettingsDialog({
                   </button>
                 </div>
                 {page && (
-                  <div className="tool-card-quota">
-                    <span>{tr("5 小时剩余额度", "5-hour quota left")} <strong>{remaining}</strong></span>
-                    <span>{tr("重置时间", "Reset time")} <strong>{reset}</strong></span>
-                  </div>
+                  <>
+                    {quotaRow(monthly ? tr("本月已用额度", "Monthly quota used") : tr("5 小时剩余额度", "5-hour quota left"), windowQuota, monthly)}
+                    {(tool === "claude" || tool === "codex") && quotaRow(tr("本周剩余额度", "Weekly quota left"), weekly)}
+                  </>
                 )}
               </li>
             );
@@ -520,6 +521,7 @@ export function SettingsDialog({
               <span className="pref-caret"><ChevronIcon /></span>
             </button>
             <button type="button" className="pref-row" disabled={restoring} onClick={restoreDefaults}>
+              <span className="pref-icon" aria-hidden="true"><RefreshIcon /></span>
               <span className="pref-title">{tr("恢复默认", "Restore defaults")}</span>
               <span className="pref-value">{restoring ? tr("正在恢复", "Restoring") : ""}</span>
             </button>

@@ -227,6 +227,7 @@ export interface SupervisorOptions {
   readDesktopStream?: (title: string) => string;
   /** The Claude desktop app's own usage meter, when its window shows one. Replaces the guess from transcripts. */
   claudeUsage?: () => ToolQuota | null;
+  claudeWeeklyUsage?: () => ToolQuota | null;
   /** Cursor's monthly usage, read from the Cursor CLI's /usage panel. */
   cursorUsage?: () => ToolQuota | null;
   disposeExtra?: () => void;
@@ -552,6 +553,8 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     const meter = options.claudeUsage?.();
     // A limit already hit (from the transcript) says more than the meter until its window resets.
     if (meter && disk.quotas.claude.level !== "full") disk.quotas = { ...disk.quotas, claude: meter };
+    const weekly = options.claudeWeeklyUsage?.();
+    if (weekly) disk.quotas.weekly = { ...disk.quotas.weekly, claude: weekly };
     const month = options.cursorUsage?.();
     if (month) disk.quotas = { ...disk.quotas, cursor: month };
     for (const tool of ["claude", "codex", "cursor", "deepseek"] as const) {

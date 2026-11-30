@@ -328,6 +328,11 @@ describe("remote access endpoints", () => {
     expect(code.headers.get("cache-control")).toBe("no-store");
     expect(await code.json()).toMatchObject({ ticket: "Abcdefgh23456789" });
 
+    const removed = await post("/api/remote/applications/delete", { subdomain: "office" });
+    expect(removed.status).toBe(200);
+    expect(await removed.json()).toMatchObject({ applications: [], binding: { bound: true, slug: "office" } });
+    expect(tunnel.token()).toBe("tok-1");
+
     dns.setDown(true);
     expect((await post("/api/remote/refresh")).status).toBe(502);
     tunnel.dispose();

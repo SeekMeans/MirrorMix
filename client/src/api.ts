@@ -114,6 +114,7 @@ export interface Catalog {
   deepseek: WorkspaceGroup[];
   /** Absent until the desk process that serves this page has the quota reader. */
   quotas?: {
+    weekly?: { codex?: ToolQuota | null; claude?: ToolQuota | null };
     claude?: ToolQuota | null;
     codex?: ToolQuota | null;
     cursor?: ToolQuota | null;
@@ -490,6 +491,8 @@ export const api = {
   applyRemote: (subdomain: string) => request<RemoteView>("/api/remote/apply", { method: "POST", body: JSON.stringify({ subdomain }) }),
   bindRemote: (subdomain: string, token: string) => request<RemoteView>("/api/remote/bind", { method: "POST", body: JSON.stringify({ subdomain, token }) }),
   refreshRemote: () => request<RemoteView>("/api/remote/refresh", { method: "POST" }),
+  deleteRemoteApplication: (subdomain: string) =>
+    request<RemoteView>("/api/remote/applications/delete", { method: "POST", body: JSON.stringify({ subdomain }) }),
   remoteBindCode: () => request<RemoteBindCode>("/api/remote/bind-code", { method: "POST" }),
   saveRemote: (change: Partial<RemoteConfig> & { token?: string; accessPassword?: string }) =>
     request<RemoteView>("/api/remote", { method: "PUT", body: JSON.stringify(change) }),

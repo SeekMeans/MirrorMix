@@ -19,6 +19,7 @@ export interface QuotaSnapshot {
   claude: ToolQuota;
   codex: ToolQuota;
   cursor: ToolQuota | null;
+  weekly?: { codex?: ToolQuota | null; claude?: ToolQuota | null };
 }
 
 interface FiveHourSample {
@@ -236,7 +237,7 @@ function claudeSample(file: string): { at: number; sample: FiveHourSample } | nu
   return null;
 }
 
-function codexSample(file: string): FiveHourSample | null {
+function codexSample(file: string, minutes: number): FiveHourSample | null {
   let lines: string[];
   try {
     lines = tailLines(file, 256 * 1024);
@@ -254,8 +255,8 @@ function codexSample(file: string): FiveHourSample | null {
     }
     const payload = asRecord(record.payload) ?? record;
     const limits = asRecord(payload.rate_limits);
-    const primary = asRecord(limits?.primary);
-    if (!primary || primary.window_minutes !== 300) continue;
+    const primary = [asRecord(limits?.primary), asRecord(limits?.secondary)].find((window) => window?.window_minutes === minutes);
+    if (!primary) continue;
     const used = typeof primary.used_percent === "number" ? primary.used_percent : null;
     const resets = typeof primary.resets_at === "number" ? primary.resets_at * 1000 : null;
     return { usedPercent: used, exhausted: used != null && used >= 100, resetsAt: resets };
@@ -274,7 +275,7 @@ export function readClaudeQuota(projectsDir: string, now = Date.now()): ToolQuot
 
 export function readCodexQuota(sessionsDir: string, now = Date.now()): ToolQuota {
   for (const file of recentCodexFiles(sessionsDir)) {
-    const sample = codexSample(file);
+    const sample = codexSample(file, 300);
     if (!sample) continue;
     // Codex writes the window after every reply. A window that has already ended with nothing newer means
     // nothing has been used since it reset.
@@ -284,6 +285,17 @@ export function readCodexQuota(sessionsDir: string, now = Date.now()): ToolQuota
     return describeFiveHour(sample, now);
   }
   return describeFiveHour(null, now);
+}
+
+export function readCodexWeeklyQuota(sessionsDir: string, now = Date.now()): ToolQuota | null {
+  for (const file of recentCodexFiles(sessionsDir)) {
+    const sample = codexSample(file, 10_080);
+    if (!sample) continue;
+    if (sample.resetsAt != null && sample.resetsAt <= now) return null;
+    const quota = describeFiveHour(sample, now);
+    return { ...quota, label: quota.label.replace("5小时", "本周"), title: quota.title.replace("5小时", "本周") };
+  }
+  return null;
 }
 
 /**
@@ -378,6 +390,7 @@ export function readQuotas(roots: { claudeProjectsDir: string; codexSessionsDir:
   return {
     claude: readClaudeQuota(roots.claudeProjectsDir, now),
     codex: readCodexQuota(roots.codexSessionsDir, now),
+    weekly: { codex: readCodexWeeklyQuota(roots.codexSessionsDir, now) },
     cursor: cursorQuota(cursorActiveModel(roots.cursorStateDb)),
   };
 }

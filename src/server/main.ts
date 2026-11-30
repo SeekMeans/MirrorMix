@@ -1,5 +1,6 @@
 import { execFile, execFileSync } from "node:child_process";
 import os from "node:os";
+import { fileURLToPath } from "node:url";
 import { commandPtyCompatibility } from "../process/commandPty";
 import path from "node:path";
 import * as pty from "node-pty";
@@ -20,7 +21,7 @@ import { createCursorChat, resolveCursorAgent, startCursorRun } from "../process
 import { createDeepseekApp } from "../process/deepseekApp";
 import { deepseekExeFrom, readDeepseekKey, resolveDeepseek, startDeepseekRun, type DeepseekBins } from "../process/deepseekAgent";
 import { createWorkstationLock } from "../process/workstationLock";
-import { resolveBins, terminalEnv } from "../process/launch";
+import { projectCli, resolveBins, terminalEnv } from "../process/launch";
 import { createSupervisor } from "../process/supervisor";
 import { createTunnel, loadRemoteServer } from "../remote/tunnel";
 import { createSettingsStore, detectTools } from "../settings/toolSettings";
@@ -134,6 +135,9 @@ function deepseekBins(): DeepseekBins | null {
 }
 
 function where(name: string): string | null {
+  // The copy installed with this project wins over a global one, so package.json is the version that runs.
+  const bundled = projectCli(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "node_modules"), name);
+  if (bundled) return bundled;
   try {
     // where.exe's own "not found" goes to stderr in the console's code page; a missing CLI is reported below instead.
     return execFileSync("where.exe", [name], { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] })
@@ -144,8 +148,8 @@ function where(name: string): string | null {
 const bins = desktopOnly ? { claudeExe: "", nodeExe: "", codexJs: "" } : resolveBins(where, process.execPath, file =>
   execFileSync(file, ["--help"], { encoding: "utf8", windowsHide: true, timeout: 10_000 }));
 if (!desktopOnly) {
-  if (!bins.claudeExe) console.warn("[setup] Claude Code 命令行没找到（npm install -g @anthropic-ai/claude-code）。桌面版和其他功能照常可用。");
-  if (!bins.codexJs && !("codexExe" in bins && bins.codexExe)) console.warn("[setup] Codex 命令行没找到（npm install -g @openai/codex）。桌面版和其他功能照常可用。");
+  if (!bins.claudeExe) console.warn("[setup] Claude Code 命令行没找到（在项目目录执行 npm install）。桌面版和其他功能照常可用。");
+  if (!bins.codexJs && !("codexExe" in bins && bins.codexExe)) console.warn("[setup] Codex 命令行没找到（在项目目录执行 npm install）。桌面版和其他功能照常可用。");
 }
 
 function plainEnv(): Record<string, string> {
@@ -204,6 +208,11 @@ const supervisor = createSupervisor({
     const meter = claudeUsageQuota(usage.meter);
     const liveFiveHour = meter?.label.startsWith("5小时") ? meter : null;
     return fromStatusLine ?? liveFiveHour ?? desktopUsageQuota(usage) ?? meter;
+  },
+  claudeWeeklyUsage: () => {
+    if (!detectTools(listProcesses()).claude.running) return null;
+    const meter = claudeUsageQuota(desktop.usage().meter);
+    return meter?.label.startsWith("本周") ? meter : null;
   },
   submitCursor: (title, text) => cursorDesktop.submit(title, text),
   submitCursorNow: (title, text) => cursorDesktop.submitNow(title, text),

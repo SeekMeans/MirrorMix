@@ -1,9 +1,12 @@
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { claudeInboxFrames, isClaudePipe } from "../src/process/claudeInbox";
 import { appendDesktopStream } from "../src/process/desktopComposer";
 import { claudeChildEnv, isDesktopClaudeCommand } from "../src/process/hostAuth";
 import { isOccupied } from "../src/process/occupancy";
-import { launchSpec, resolveBins, terminalEnv } from "../src/process/launch";
+import { launchSpec, projectCli, resolveBins, terminalEnv } from "../src/process/launch";
 
 const bins = {
   claudeExe: "C:\\claude\\claude.exe",
@@ -151,6 +154,20 @@ describe("resolveBins", () => {
       nodeExe: "C:\\node.exe",
       codexJs: "C:\\nvm4w\\nodejs\\node_modules\\@openai\\codex\\bin\\codex.js",
     });
+  });
+  it("uses the Claude and Codex binaries installed in the project's node_modules", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "aimiss-cli-"));
+    const claude = path.join(root, "@anthropic-ai", "claude-code", "bin", "claude.exe");
+    const codex = path.join(root, "@openai", "codex", "bin", "codex.js");
+    mkdirSync(path.dirname(claude), { recursive: true });
+    mkdirSync(path.dirname(codex), { recursive: true });
+    writeFileSync(claude, "");
+    writeFileSync(codex, "");
+    expect(projectCli(root, "claude")).toBe(claude);
+    expect(projectCli(root, "codex")).toBe(codex);
+    expect(projectCli(root, "cursor")).toBeNull();
+    expect(resolveBins((name) => projectCli(root, name), "C:\\node.exe").claudeExe).toBe(claude);
+    expect(resolveBins((name) => projectCli(root, name), "C:\\node.exe").codexJs).toBe(codex);
   });
   it("leaves a CLI that is not installed empty instead of stopping the start", () => {
     expect(resolveBins(() => null, "C:\\node.exe")).toEqual({ claudeExe: "", nodeExe: "C:\\node.exe", codexJs: "" });

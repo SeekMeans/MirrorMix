@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { claudeDesktopFiveHour, claudeUsageQuota, cursorQuota, parseResetText, describeFiveHour, modelLabel, readClaudeQuota, readCodexQuota } from "../src/catalog/quotas";
+import { claudeDesktopFiveHour, claudeUsageQuota, cursorQuota, parseResetText, describeFiveHour, modelLabel, readClaudeQuota, readCodexQuota, readCodexWeeklyQuota } from "../src/catalog/quotas";
 
 const now = Date.parse("2026-11-12T03:00:00.000Z");
 
@@ -49,6 +49,7 @@ describe("five-hour quota", () => {
     utimesSync(path.join(day, "newer.jsonl"), new Date(now), new Date(now));
 
     expect(readCodexQuota(root, now)).toMatchObject({ label: "5小时 12%", level: "ok", percent: 12, resetsAt: now + 3_600_000 });
+    expect(readCodexWeeklyQuota(root, now)).toMatchObject({ label: "本周 93%", percent: 93, resetsAt: now + 86_400_000 });
     // Once that window has ended with nothing newer, nothing has been used since the reset.
     expect(readCodexQuota(root, now + 10 * 3_600_000)).toMatchObject({ label: "5小时 0%", percent: 0 });
   });

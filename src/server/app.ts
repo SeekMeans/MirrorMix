@@ -446,8 +446,12 @@ export function createApp(
       }
       // The address with DNSMgr: apply for a subdomain, bind this PC with it, check now, and the
       // mini program code that binds a WeChat account. DNSMgr's own words come back as `message`.
-      if (remote && request.method === "POST" && ["/api/remote/apply", "/api/remote/bind", "/api/remote/refresh", "/api/remote/bind-code"].includes(url.pathname)) {
+      if (remote && request.method === "POST" && ["/api/remote/apply", "/api/remote/bind", "/api/remote/refresh", "/api/remote/bind-code", "/api/remote/applications/delete"].includes(url.pathname)) {
         try {
+          if (url.pathname === "/api/remote/applications/delete") {
+            const body = await readJson<{ subdomain?: unknown }>(request, 4_096);
+            return sendJson(response, 200, await remote.deleteApplication(String(body?.subdomain ?? "")));
+          }
           if (url.pathname === "/api/remote/apply" || url.pathname === "/api/remote/bind") {
             const body = await readJson<{ subdomain?: unknown; token?: unknown }>(request, 4_096);
             const subdomain = String(body?.subdomain ?? "");

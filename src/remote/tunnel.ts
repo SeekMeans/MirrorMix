@@ -417,6 +417,7 @@ export interface Tunnel {
   checkAccess(password: string): boolean;
   /** Applies to DNSMgr for <subdomain>.<domain>; the subdomain is the one key. The application shows in this PC's records. */
   apply(subdomain: string): Promise<RemoteView>;
+  deleteApplication(subdomain: string): Promise<RemoteView>;
   /** Binds this PC to an approved address with its subdomain and connection token; DNSMgr refuses while another PC is connected to it. */
   bind(subdomain: string, token: string): Promise<RemoteView>;
   /** Asks DNSMgr how the applications under review and this PC's address stand now. */
@@ -988,6 +989,20 @@ export function createTunnel(deps: TunnelDeps): Tunnel {
     reset,
     retryNow,
     apply,
+    deleteApplication: (subdomain) => serial(async () => {
+      const slug = cleanSlug(subdomain);
+      const next = { ...stored, applications: records().filter((record) => record.slug !== slug) };
+      const previous = stored;
+      stored = next;
+      try {
+        save();
+      } catch (error) {
+        stored = previous;
+        throw error;
+      }
+      schedulePoll();
+      return view();
+    }),
     bind,
     refresh,
     bindCode,

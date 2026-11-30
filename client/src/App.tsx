@@ -99,8 +99,6 @@ export function App({ onLogout }: { onLogout?: () => void }) {
   // The list opens on the sessions still replying, across all tools.
   const [railView, setRailView] = useState<RailView>("running");
   /** The tab last used inside 会话 on a phone (钉住 or a tool), so returning to 会话 lands on it again. */
-  const sessionsView = useRef<RailView>("tool");
-  if (railView !== "running") sessionsView.current = railView;
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [offline, setOffline] = useState(false);
   const [notice, setNotice] = useState("");
@@ -1071,10 +1069,7 @@ export function App({ onLogout }: { onLogout?: () => void }) {
                     showRunning();
                     setScreen("list");
                   } else if (key === "sessions") {
-                    setPluginsOpen(false);
-      setWorkflowsOpen(false);
-                    // 会话 comes back to the tab last used inside it: 钉住 or a tool.
-                    setRailView(sessionsView.current);
+                    showPinned();
                     setScreen("list");
                   } else {
                     pluginsEntry.current = false;
