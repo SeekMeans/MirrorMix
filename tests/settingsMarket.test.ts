@@ -11,13 +11,14 @@ beforeAll(async () => {
   ({ SettingsDialog } = await import("../client/src/Settings"));
 });
 
-const settings = (variant: "dialog" | "page") => renderToStaticMarkup(
+const settings = (variant: "dialog" | "page", startAt?: "tools") => renderToStaticMarkup(
   createElement(SettingsDialog, {
     variant,
+    startAt,
     prefs: {
       tools: [],
       pinned: [],
-      status: Object.fromEntries(ALL_TOOLS.map((tool) => [tool, { running: false }])) as Record<ToolId, { running: boolean }>,
+      status: Object.fromEntries(ALL_TOOLS.map((tool) => [tool, { running: tool === "codex" }])) as Record<ToolId, { running: boolean }>,
       host: "",
     },
     checking: false,
@@ -44,6 +45,15 @@ describe("settings", () => {
     const page = settings("page");
     expect(page).toContain("中文");
     expect(page).toContain("English");
+  });
+
+  it("puts the client status next to the tool name on a phone without repeating the page title", () => {
+    const page = settings("page", "tools");
+    expect(page).toContain('<h2 id="settings-title">AI 工具</h2>');
+    expect(page).not.toContain("<h3>AI 工具</h3>");
+    expect(page).toContain('<div class="tool-card-title"><strong>Codex</strong><span class="link-state on"><span class="dot"></span>客户端已开启</span></div>');
+    expect(page).toMatch(/<div class="tool-card-title"><strong>Claude.*?<span class="link-state"><span class="dot"><\/span>客户端未开启<\/span>/);
+    expect(settings("dialog", "tools")).not.toContain('class="tool-card-title"');
   });
 
   it("puts the language under 外观 on a phone, switched in the row the same way", () => {
